@@ -1,0 +1,32 @@
+name: Build IG DM
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -project IGDM.xcodeproj -target IGDM \
+            -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="$PWD/out" build
+          test -x out/IGDM.app/IGDM
+          mkdir -p Payload
+          cp -R out/IGDM.app Payload/
+          zip -qry IGDM.ipa Payload
+          unzip -tq IGDM.ipa
+          shasum -a 256 IGDM.ipa > IGDM.ipa.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: IGDM-unsigned
+          path: |
+            IGDM.ipa
+            IGDM.ipa.sha256
+          if-no-files-found: error
